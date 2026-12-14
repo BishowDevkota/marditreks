@@ -1,0 +1,627 @@
+@import "tailwindcss";
+
+/* Active while the admin "Share as PDF" export captures the page (lib/page-pdf.ts). */
+@custom-variant pdf (&:where(.pdf-capture *));
+
+/* Home hero side-by-side layout: wide enough, and not portrait-tall. */
+@custom-variant split (@media (min-width: 40rem) and (min-aspect-ratio: 4/5));
+
+@theme inline {
+  /* The palette is the logo's (Admin -> Settings -> Logo): the orange sun and
+     lettering, the slate mountain, the sand-gold path and the cream snow. */
+
+  /* Background Colors — the logo's cream, barely there */
+  --color-background: #fbf8f3;
+  --color-foreground: #1e2732;
+
+  /* Primary (the logo's orange) — as dark as it must be for text: 4.5:1 or
+     better, with white on it and on every light surface here, tinted badges
+     included. The full-strength orange is --color-brand below. */
+  --color-primary: #b83d0c;
+  --color-primary-dark: #93320d;
+  --color-primary-light: #ff9a6a;
+
+  /* Secondary (the logo's slate mountain) */
+  --color-secondary: #3d4d5e;
+  --color-secondary-dark: #2a3644;
+  --color-secondary-light: #6d7c8c;
+
+  /* Accent (the logo's sand gold, softened) */
+  --color-accent: #f0dcb8;
+  --color-accent-dark: #d9b97f;
+  --color-accent-light: #faf1e1;
+  /* The logo's gold, deep enough for an icon on white (3.1:1) */
+  --color-gold: #b98a45;
+
+  /* Surface Colors */
+  --color-surface: #ffffff;
+  --color-surface-alt: #f6f0e7;
+  --color-border: #ebe2d4;
+
+  /* Text Colors */
+  --color-text: #2a3542;
+  --color-text-muted: #5d6672;
+
+  /* Status Colors */
+  --color-success: #16a34a;
+  --color-error: #dc2626;
+  --color-warning: #f59e0b;
+
+  /* Footer Colors — the slate, deepened */
+  --color-footer: #25313e;
+  --color-footer-text: #fbf8f3;
+
+  /* Fonts */
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-display: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+}
+
+
+/* The logo's orange at full strength, for things that are not text: the hero
+   globe, and accents on the dark footer. */
+:root { --color-brand: #f85820; }
+
+/* The sticky header's height at the top of the page (components/layout/Header.tsx,
+   with the logo image), so the home hero fills the first screen below it:
+   65px; from lg 61px, or 113px with the announcement top bar beside the logo. */
+:root { --header-h: 65px; }
+@media (min-width: 64rem) {
+  :root { --header-h: 61px; }
+  :root:has([data-header-root][data-top-bar]) { --header-h: 113px; }
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* ==============================
+   MOTION / ANIMATIONS
+   ============================== */
+/* Component animation runs on Framer Motion (components/motion). What stays
+   here is what has to work before JavaScript: the first-paint fade on <main>
+   and the loading screens, which show while the page is still streaming. */
+
+/* MotionLink, MotionButton: rise on hover, give under the finger. Not in a
+   layer, so that this transition list wins over the element's own
+   `transition-*` utility, which would leave the transform out. */
+.pressable {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, opacity, rotate, transform;
+  transition-duration: 0.2s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  .pressable:hover:not(:disabled) { transform: translateY(var(--lift, 0)); }
+}
+.pressable:active:not(:disabled) { transform: scale(var(--press, 0.97)); }
+
+/* Hero photos (KenBurns). */
+@keyframes ken-burns-out { from { scale: 1.08; } }
+@keyframes ken-burns-in { to { scale: 1.15; } }
+.ken-burns-out { animation: ken-burns-out 2.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ken-burns-in { animation: ken-burns-in 20s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Home hero carousel (components/home/HeroPhotoCarousel.tsx): each photo fades in
+   over the last; the bar in the current dot is the timer. */
+@keyframes hero-slide-in { from { opacity: 0; } }
+@keyframes hero-progress { from { scale: 0 1; } }
+.hero-slide-in { animation: hero-slide-in 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Below the fold (components/layout/BelowFold.tsx): not laid out or painted
+   until scrolled near. The sizes stand in for the real height until then. */
+.below-fold {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--tall, 1200px);
+}
+@media (min-width: 64rem) {
+  .below-fold { contain-intrinsic-block-size: auto var(--wide, 900px); }
+}
+@media print {
+  .below-fold { content-visibility: visible; }
+}
+
+/* Small things that arrive once the page is up: the hero's zoom controls, the
+   floating WhatsApp button and its ring. */
+@keyframes slide-in { from { opacity: 0; transform: translateX(18px); } }
+@keyframes slide-in-left { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0); } }
+@keyframes ring-out {
+  from { opacity: 0.45; transform: scale(1); }
+  73%, to { opacity: 0; transform: scale(1.9); }
+}
+@keyframes unfold { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable { transform: none !important; }
+  .ken-burns-out, .ken-burns-in, .hero-slide-in { animation: none; }
+  .arrives { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+}
+
+/* Rich text content styles */
+.rich-text { overflow-x: hidden; word-break: break-word; }
+.rich-text img { display: block; max-width: 100%; height: auto; }
+/* CMS-authored images may not include intrinsic dimensions. Give those
+   images a predictable box before the file arrives so article text does not
+   jump when the browser discovers the natural image size. */
+.rich-text img:not([width]):not([height]) {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--color-surface-alt, #f8fafc);
+}
+/* Tables keep readable columns and scroll sideways inside their wrapper on
+   narrow screens, instead of squeezing every column to fit. The minimum width
+   grows with the column count. Word breaking is reset in cells because the
+   container's break-word would otherwise let a column shrink to one letter. */
+.rich-text .tableWrapper { overflow-x: auto; margin: 1.5rem 0; overscroll-behavior-x: contain; }
+.rich-text table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.rich-text table:has(tr > :nth-child(3)) { min-width: 38rem; }
+.rich-text table:has(tr > :nth-child(4)) { min-width: 46rem; }
+.rich-text table:has(tr > :nth-child(5)) { min-width: 54rem; }
+.rich-text th, .rich-text td {
+  border: 1px solid var(--color-border, #e2e8f0);
+  padding: 0.6rem 0.85rem;
+  text-align: left;
+  vertical-align: top;
+  min-width: 8rem;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+.rich-text th { background: var(--color-surface-alt, #f8fafc); font-weight: 600; }
+.rich-text h1 { @apply text-3xl font-bold mt-8 mb-4; }
+.rich-text h2 { @apply text-2xl font-semibold mt-6 mb-3; }
+.rich-text h3 { @apply text-xl font-semibold mt-5 mb-2; }
+.rich-text p { @apply mb-4 leading-relaxed text-slate-600; }
+.rich-text ul { @apply list-disc pl-6 mb-4 space-y-1; }
+.rich-text ol { @apply list-decimal pl-6 mb-4 space-y-1; }
+.rich-text a { @apply text-primary underline hover:text-primary-dark; }
+.rich-text blockquote {
+  @apply border-l-4 border-primary pl-4 italic my-4 text-slate-600;
+}
+.rich-text figure { @apply my-6; }
+.rich-text figure img { @apply mx-auto block; border-radius: 0.75rem; }
+.rich-text figcaption { @apply mt-2 text-center text-sm text-slate-500; }
+/* Blog articles are long-form reading, so they get a larger type scale than
+   the compact rich text in trek page sections. */
+.blog-content .rich-text { font-size: 1.0625rem; line-height: 1.8; }
+.blog-content .rich-text p { line-height: 1.8; margin-bottom: 1.25rem; }
+.blog-content .rich-text ul,
+.blog-content .rich-text ol { margin-bottom: 1.25rem; }
+.blog-content .rich-text li { line-height: 1.75; }
+.blog-content .rich-text li > p { margin-bottom: 0.5rem; }
+.blog-content .rich-text h3 { font-size: 1.3125rem; line-height: 1.35; margin-top: 2rem; margin-bottom: 0.75rem; }
+.blog-content .rich-text table,
+.blog-content .rich-text figcaption { font-size: 0.9375rem; }
+/* Edge shadows show while a table has more to scroll to: the cover gradients
+   scroll with the table (local) and hide each shadow once its edge is reached. */
+.blog-content .rich-text .tableWrapper {
+  background:
+    linear-gradient(to right, var(--color-background) 40%, transparent) left center / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--color-background) 40%, transparent) right center / 2rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.14), transparent) left center / 0.85rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.14), transparent) right center / 0.85rem 100% no-repeat scroll;
+}
+/* Blog article: subtle separator above each h2 section heading, matching the
+   section dividers used on the trek detail page. */
+.blog-content .rich-text h2 {
+  font-size: 1.625rem;
+  line-height: 1.25;
+  font-weight: 700;
+  border-top: 1px solid var(--color-border);
+  padding-top: 1.75rem;
+  margin-top: 2.75rem;
+  margin-bottom: 1rem;
+}
+@media (min-width: 640px) {
+  .blog-content .rich-text { font-size: 1.125rem; }
+  .blog-content .rich-text h2 { font-size: 1.875rem; }
+  .blog-content .rich-text h3 { font-size: 1.4375rem; }
+  .blog-content .rich-text table { font-size: 1rem; }
+}
+/* Only the article's very FIRST top-level heading is exempt from the
+   separator. Using the child combinator (>) means nested wrappers (like the
+   FAQ accordion, whose <h2> is the first child of an inner <div>) are NOT
+   treated as "first heading" — so FAQ headings get their separator line too. */
+.blog-content .rich-text > h2:first-child {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+/* The trip a guide is about, after its introduction (lib/blog-trip-box.ts). */
+.blog-content .rich-text .trip-box {
+  margin: 1.75rem 0 2rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: 1rem;
+  background-color: var(--color-surface-alt);
+}
+.blog-content .rich-text .trip-box p { margin: 0; line-height: 1.5; }
+.blog-content .rich-text .trip-box-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+.blog-content .rich-text .trip-box-title { margin-top: 0.25rem !important; font-size: 1.25rem; font-weight: 700; }
+.blog-content .rich-text .trip-box-title a { color: var(--color-secondary); text-decoration: none; }
+.blog-content .rich-text .trip-box-title a:hover { text-decoration: underline; }
+.blog-content .rich-text .trip-box-facts { margin-top: 0.25rem !important; font-size: 0.9375rem; color: var(--color-text-muted); }
+.blog-content .rich-text .trip-box-cta { margin-top: 0.75rem !important; font-size: 0.9375rem; font-weight: 600; }
+
+/* Pages from Admin → Pages (components/pages/CmsPage.tsx): the blog article's
+   typography — a divider above each section heading, roomier lines — and an
+   offset so a jump to a section lands below the sticky navbar, which shrinks
+   by about 50px once the page scrolls (hence more than its compact height). */
+.page-content { font-size: 1.0625rem; line-height: 1.8; }
+.page-content p { line-height: 1.8; margin-bottom: 1.25rem; }
+.page-content li { @apply leading-relaxed text-slate-600; }
+.page-content ul,
+.page-content ol { margin-bottom: 1.25rem; }
+.page-content h2 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--color-foreground);
+  border-top: 1px solid var(--color-border);
+  padding-top: 1.75rem;
+  margin-top: 2.5rem;
+  margin-bottom: 1rem;
+  scroll-margin-top: 8rem;
+}
+.page-content > h2:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+.page-content h3 {
+  font-size: 1.1875rem;
+  line-height: 1.35;
+  margin-top: 1.75rem;
+  margin-bottom: 0.625rem;
+  scroll-margin-top: 8rem;
+}
+@media (min-width: 640px) {
+  .page-content { font-size: 1.125rem; }
+  .page-content h2 { font-size: 1.75rem; }
+  .page-content h3 { font-size: 1.3125rem; }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--color-surface-alt); }
+::-webkit-scrollbar-thumb {
+  background: var(--color-text-muted);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--color-text); }
+
+/* ==============================
+   ADMIN PANEL STYLES
+   ============================== */
+
+/* The admin UI is part of the same product as the public site. These scoped
+   aliases keep existing admin views on the shared design tokens while older
+   page-level utility names are gradually replaced. */
+.admin-shell {
+  --admin-shadow: 0 12px 32px color-mix(in srgb, var(--color-secondary-dark) 8%, transparent);
+  color-scheme: light;
+}
+
+.admin-shell [class~="bg-white"] { background-color: var(--color-surface); }
+.admin-shell [class~="bg-slate-50"],
+.admin-shell [class~="bg-slate-50/50"] { background-color: var(--color-surface-alt); }
+.admin-shell [class~="bg-slate-100"] { background-color: var(--color-surface-alt); }
+.admin-shell [class~="bg-slate-200"] { background-color: var(--color-border); }
+
+.admin-shell [class~="text-slate-900"],
+.admin-shell [class~="text-slate-800"] { color: var(--color-foreground); }
+.admin-shell [class~="text-slate-700"],
+.admin-shell [class~="text-slate-600"] { color: var(--color-text); }
+.admin-shell [class~="text-slate-500"],
+.admin-shell [class~="text-slate-400"] { color: var(--color-text-muted); }
+.admin-shell [class~="text-slate-300"] { color: color-mix(in srgb, var(--color-text-muted) 65%, var(--color-surface)); }
+
+.admin-shell [class~="border-slate-100"],
+.admin-shell [class~="border-slate-200"],
+.admin-shell [class~="border-slate-300"] { border-color: var(--color-border); }
+.admin-shell [class~="divide-slate-100"] > :not(:last-child),
+.admin-shell [class~="divide-slate-200"] > :not(:last-child) { border-color: var(--color-border); }
+
+.admin-shell [class~="hover:bg-slate-50"]:hover,
+.admin-shell [class~="hover:bg-slate-50/50"]:hover,
+.admin-shell [class~="hover:bg-slate-100"]:hover { background-color: var(--color-surface-alt); }
+.admin-shell [class~="hover:bg-slate-200"]:hover { background-color: var(--color-accent-light); }
+.admin-shell [class~="hover:text-slate-700"]:hover,
+.admin-shell [class~="hover:text-slate-600"]:hover { color: var(--color-text); }
+
+/* Orange is the shared action color. The teal utility names below are kept as
+   compatibility aliases for the many existing admin forms and tables. */
+.admin-shell [class~="bg-teal-50"] { background-color: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface)); }
+.admin-shell [class~="bg-teal-100"] { background-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface)); }
+.admin-shell [class~="bg-teal-200"] { background-color: color-mix(in srgb, var(--color-primary) 20%, var(--color-surface)); }
+.admin-shell [class~="bg-teal-400"] { background-color: var(--color-primary-light); }
+.admin-shell [class~="bg-teal-500"] { background-color: var(--color-primary); }
+.admin-shell [class~="bg-teal-600"] { background-color: var(--color-primary-dark); }
+.admin-shell [class~="text-teal-700"] { color: var(--color-primary-dark); }
+.admin-shell [class~="text-teal-600"],
+.admin-shell [class~="text-teal-500"] { color: var(--color-primary); }
+.admin-shell [class~="text-teal-400"] { color: var(--color-primary-light); }
+.admin-shell [class~="border-teal-200"],
+.admin-shell [class~="border-teal-300"] { border-color: var(--color-primary-light); }
+.admin-shell [class~="hover:bg-teal-50"]:hover { background-color: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface)); }
+.admin-shell [class~="hover:bg-teal-100"]:hover { background-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface)); }
+.admin-shell [class~="hover:bg-teal-200"]:hover { background-color: color-mix(in srgb, var(--color-primary) 20%, var(--color-surface)); }
+.admin-shell [class~="hover:text-teal-700"]:hover { color: var(--color-primary-dark); }
+.admin-shell [class~="hover:text-teal-600"]:hover { color: var(--color-primary); }
+.admin-shell [class~="ring-teal-100"],
+.admin-shell [class~="ring-teal-300"] { --tw-ring-color: color-mix(in srgb, var(--color-primary) 25%, transparent); }
+.admin-shell [class~="focus:ring-teal-100"]:focus,
+.admin-shell [class~="focus:ring-teal-500"]:focus { --tw-ring-color: color-mix(in srgb, var(--color-primary) 22%, transparent); }
+.admin-shell [class~="focus:border-teal-300"]:focus { border-color: var(--color-primary-light); }
+.admin-shell [class~="from-teal-50"] { --tw-gradient-from: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface)) var(--tw-gradient-from-position); }
+.admin-shell [class~="to-teal-100"] { --tw-gradient-to: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface)) var(--tw-gradient-to-position); }
+.admin-shell [class~="from-teal-500"] { --tw-gradient-from: var(--color-primary) var(--tw-gradient-from-position); }
+.admin-shell [class~="to-teal-600"] { --tw-gradient-to: var(--color-primary-dark) var(--tw-gradient-to-position); }
+.admin-shell [class~="hover:from-teal-600"]:hover { --tw-gradient-from: var(--color-primary-dark) var(--tw-gradient-from-position); }
+.admin-shell [class~="hover:to-teal-700"]:hover { --tw-gradient-to: var(--color-primary-dark) var(--tw-gradient-to-position); }
+
+/* Supporting palette aliases keep status and CRM accents inside the brand
+   palette instead of introducing unrelated dashboard colors. */
+.admin-shell [class~="bg-emerald-50"] { background-color: color-mix(in srgb, var(--color-success) 10%, var(--color-surface)); }
+.admin-shell [class~="bg-emerald-100"] { background-color: color-mix(in srgb, var(--color-success) 16%, var(--color-surface)); }
+.admin-shell [class~="text-emerald-700"],
+.admin-shell [class~="text-emerald-600"] { color: var(--color-success); }
+.admin-shell [class~="border-emerald-200"] { border-color: color-mix(in srgb, var(--color-success) 35%, var(--color-border)); }
+.admin-shell [class~="bg-amber-50"] { background-color: color-mix(in srgb, var(--color-warning) 10%, var(--color-surface)); }
+.admin-shell [class~="bg-amber-100"] { background-color: color-mix(in srgb, var(--color-warning) 16%, var(--color-surface)); }
+.admin-shell [class~="text-amber-700"],
+.admin-shell [class~="text-amber-600"] { color: var(--color-warning); }
+.admin-shell [class~="border-amber-200"] { border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-border)); }
+.admin-shell [class~="bg-red-50"],
+.admin-shell [class~="bg-rose-50"] { background-color: color-mix(in srgb, var(--color-error) 9%, var(--color-surface)); }
+.admin-shell [class~="bg-red-100"],
+.admin-shell [class~="bg-rose-100"] { background-color: color-mix(in srgb, var(--color-error) 14%, var(--color-surface)); }
+.admin-shell [class~="text-red-700"],
+.admin-shell [class~="text-red-600"],
+.admin-shell [class~="text-rose-700"],
+.admin-shell [class~="text-rose-600"] { color: var(--color-error); }
+.admin-shell [class~="border-red-200"],
+.admin-shell [class~="border-rose-200"] { border-color: color-mix(in srgb, var(--color-error) 35%, var(--color-border)); }
+.admin-shell [class~="bg-blue-50"],
+.admin-shell [class~="bg-sky-50"] { background-color: color-mix(in srgb, var(--color-secondary) 9%, var(--color-surface)); }
+.admin-shell [class~="bg-blue-100"],
+.admin-shell [class~="bg-sky-100"] { background-color: color-mix(in srgb, var(--color-secondary) 14%, var(--color-surface)); }
+.admin-shell [class~="text-blue-700"],
+.admin-shell [class~="text-blue-600"],
+.admin-shell [class~="text-sky-700"] { color: var(--color-secondary); }
+.admin-shell [class~="border-blue-200"],
+.admin-shell [class~="border-sky-200"] { border-color: color-mix(in srgb, var(--color-secondary) 35%, var(--color-border)); }
+.admin-shell [class~="bg-purple-50"],
+.admin-shell [class~="bg-indigo-50"] { background-color: var(--color-accent-light); }
+.admin-shell [class~="bg-purple-100"] { background-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-surface)); }
+.admin-shell [class~="text-purple-700"],
+.admin-shell [class~="text-purple-600"],
+.admin-shell [class~="text-indigo-600"] { color: var(--color-secondary-dark); }
+.admin-shell [class~="border-purple-200"] { border-color: var(--color-accent-dark); }
+.admin-shell [class~="bg-orange-50"] { background-color: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface)); }
+.admin-shell [class~="bg-orange-100"] { background-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface)); }
+.admin-shell [class~="text-orange-700"],
+.admin-shell [class~="text-orange-600"] { color: var(--color-primary-dark); }
+.admin-shell [class~="border-orange-200"],
+.admin-shell [class~="border-orange-300"] { border-color: var(--color-primary-light); }
+
+.admin-shell input,
+.admin-shell textarea,
+.admin-shell select {
+  border-color: var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-foreground);
+}
+.admin-shell input::placeholder,
+.admin-shell textarea::placeholder { color: var(--color-text-muted); opacity: 0.8; }
+.admin-shell input:focus,
+.admin-shell textarea:focus,
+.admin-shell select:focus {
+  border-color: var(--color-primary-light);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+.admin-shell [class~="placeholder-slate-400"]::placeholder { color: var(--color-text-muted); }
+.admin-shell [class~="shadow-teal-200"] { --tw-shadow-color: color-mix(in srgb, var(--color-primary) 18%, transparent); }
+
+.admin-shell ::selection { background: color-mix(in srgb, var(--color-primary) 22%, transparent); }
+
+/* TipTap Editor Placeholder */
+.tiptap p.is-editor-empty:first-child::before {
+  color: var(--color-text-muted);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* TipTap Editor Styles */
+.tiptap {
+  outline: none;
+  min-height: 300px;
+}
+
+.tiptap h1 { font-size: 1.875rem; font-weight: 700; line-height: 1.2; margin-top: 1.5rem; margin-bottom: 0.75rem; color: var(--color-foreground); }
+.tiptap h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.3; margin-top: 1.25rem; margin-bottom: 0.5rem; color: var(--color-foreground); }
+.tiptap h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.4; margin-top: 1rem; margin-bottom: 0.5rem; color: var(--color-foreground); }
+.tiptap p { margin-bottom: 0.75rem; line-height: 1.7; color: var(--color-text); }
+.tiptap ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 0.75rem; }
+.tiptap ol { list-style-type: decimal; padding-left: 1.5rem; margin-bottom: 0.75rem; }
+.tiptap li { margin-bottom: 0.25rem; }
+.tiptap blockquote {
+  border-left: 3px solid var(--color-primary);
+  padding-left: 1rem;
+  margin: 1rem 0;
+  font-style: italic;
+  color: var(--color-text-muted);
+}
+/* Image captions stay hidden inside the editor — they're stored in the DOM and
+   only surfaced in the alt/caption dialog (just like alt text). They still
+   render on the public site via .rich-text figure/figcaption. */
+.tiptap figure { margin: 1rem 0; }
+.tiptap figcaption { display: none; }
+/* Tables inside the editor */
+.tiptap .tableWrapper { overflow-x: auto; margin: 1rem 0; }
+.tiptap table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.tiptap th, .tiptap td {
+  border: 1px solid var(--color-border);
+  padding: 0.5rem 0.75rem;
+  min-width: 80px;
+  position: relative;
+  vertical-align: top;
+}
+.tiptap th { background: var(--color-surface-alt); font-weight: 600; }
+.tiptap .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  pointer-events: none;
+}
+.tiptap .column-resize-handle {
+  background-color: var(--color-primary);
+  bottom: -2px;
+  position: absolute;
+  right: -2px;
+  top: 0;
+  width: 4px;
+  pointer-events: none;
+}
+/* FAQ block (custom node) inside the editor */
+.tiptap .faq-block { margin: 1rem 0; }
+.tiptap pre {
+  background: var(--color-secondary-dark);
+  color: var(--color-footer-text);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+.tiptap code {
+  background: var(--color-surface-alt);
+  color: var(--color-foreground);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  font-size: 0.875rem;
+}
+.tiptap pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+.tiptap img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  margin: 1rem 0;
+}
+.tiptap img:not([width]):not([height]) {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--color-surface-alt);
+}
+.tiptap a {
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tiptap a:hover { color: var(--color-primary); }
+.tiptap hr {
+  border: none;
+  border-top: 2px solid var(--color-border);
+  margin: 1.5rem 0;
+}
+.tiptap s { text-decoration: line-through; }
+.tiptap u { text-decoration: underline; }
+
+/* TipTap Selected Node */
+.tiptap *::selection {
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+
+/* The navigation loading screen. <main> itself is never faded in on load: what
+   starts out invisible is not counted as painted. */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Scroll reveals that were never scrolled to must still print. */
+@media print {
+  [data-reveal] { opacity: 1 !important; transform: none !important; }
+}
+
+/* The admin "Share as PDF" export (lib/page-pdf.ts) captures the page finished:
+   every reveal landed, every itinerary day and FAQ open, no divider lines, and
+   everything marked data-pdf-hide (site header and footer, booking sidebar,
+   gallery, reviews, forms) gone. The page is laid out 680px wide on any
+   screen, a phone's too, which fits the A4 page between its margins at
+   natural print size (14px text ≈ 10.5pt), on white to match the margins,
+   with sections spaced for paper. */
+.pdf-capture body { width: 680px; background: #ffffff; }
+.pdf-capture main section:not(#hero) { padding-block: 24px; }
+.pdf-capture [data-reveal] { opacity: 1 !important; transform: none !important; }
+.pdf-capture details[data-state] > div { height: auto !important; opacity: 1 !important; }
+.pdf-capture hr,
+.pdf-capture [data-pdf-hide] { display: none !important; }
+
+/* Status Badge Pulse for Pending Items */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.status-pending-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+/* ==============================
+   GREEN COMPASS HERO
+   ============================== */
+/* Where the globe still sits when no hero photo is uploaded. Phone: behind
+   the copy, high up. Portrait tablet: in the room the copy leaves. Side by
+   side: the right half, no taller than it is wide, so the whole sphere fits
+   its column. */
+.globe-box {
+  position: absolute;
+  left: 0;
+  top: -2%;
+  width: 100%;
+  height: 62%;
+}
+@media (min-width: 40rem) {
+  .globe-box {
+    --room: calc(100% - 24.75rem);
+    top: calc(var(--room) / 2);
+    height: min(var(--room), 115vw);
+    translate: 0 -50%;
+  }
+}
+@media (min-width: 40rem) and (min-aspect-ratio: 4/5) {
+  .globe-box {
+    left: 50%;
+    top: 50%;
+    width: 50%;
+    height: min(100%, 57.5cqw);
+  }
+}
+.noise-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.3;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+}

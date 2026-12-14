@@ -1,0 +1,709 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==============================
+// AUTH & USERS
+// ==============================
+
+model User {
+  id             String    @id @default(cuid())
+  name           String?
+  email          String    @unique
+  emailVerified  DateTime?
+  image          String?
+  passwordHash   String?
+  mustChangePassword Boolean @default(false)
+  phone          String?
+  nationality    String?
+  passportNumber String?
+  role           String    @default("customer")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  accounts   Account[]
+  sessions   Session[]
+  bookings   Booking[]
+  reviews    TrekReview[]
+  crmContact CrmContact?
+  travellers Traveller[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ==============================
+// CONTENT: CATEGORIES
+// ==============================
+
+model Category {
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  description     String?
+  icon            String?
+  heroImage       String?
+  metaTitle       String?
+  metaDescription String?
+  status          String   @default("published")
+  sort            Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  treks Trek[]
+
+  @@map("categories")
+}
+
+// ==============================
+// CONTENT: TREKS
+// ==============================
+
+model Trek {
+  id           String   @id @default(cuid())
+  title        String
+  slug         String   @unique
+  categoryId   String?
+  subtitle     String?
+  price        Float
+  duration     Int
+  difficulty   String // easy | moderate | challenging | difficult | extreme
+  maxGroupSize Int      @default(12)
+  overview     String // rich text HTML
+  inclusions   String // JSON array
+  exclusions   String // JSON array
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  heroImage String? // Cloudinary public ID
+
+  // Overview stats
+  bestTime    String? // e.g. "Mar-May, Sep-Nov"
+  maxAltitude Float? // Highest elevation from itinerary
+
+  // Relationships
+  category       Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  itinerary      ItineraryDay[]
+  pricingTiers   PricingTier[]
+  availableDates AvailableDate[]
+  galleryImages  TrekGalleryImage[]
+  faqs           TrekFaq[]
+  reviews        TrekReview[]
+
+  // SEO
+  metaTitle       String?
+  metaDescription String?
+  keywords        String?
+  tags            String?
+
+  // Map
+  geoJsonUrl     String?
+  geoJsonData    String? // Raw GeoJSON content (stored server-side)
+  staticMapImage String?
+  waypoints      String? // JSON array
+  centerLat      Float?
+  centerLng      Float?
+  zoom           Float?
+  pitch          Float?
+
+  // Custom sections (user-defined heading + rich text sections)
+  customSections String? // JSON array of TrekSection objects
+
+  // Section metadata (heading/description for each section type)
+  sectionData String? // JSON object { pricing: { heading, description }, itinerary: { ... }, etc. }
+
+  // Section order (JSON array of section IDs in display order)
+  sectionOrder String? // JSON array of section IDs
+
+  // Similar Treks (selected by admin from all treks)
+  similarTrekIds String? // JSON array of trek IDs
+
+  // Add-ons
+  addons String? // JSON array of { title, description, unit, pricePerUnit }
+
+  // Fixed Departure — recurring weekly days + custom start dates
+  fixedDepartureDays String? // JSON array of weekday names e.g. ["sunday","monday"]
+  customStartDates   String? // JSON array of ISO date strings e.g. ["2026-09-01","2026-10-15"]
+
+  // Status
+  status      String    @default("draft") // draft | published | archived
+  publishedAt DateTime?
+
+  @@map("treks")
+}
+
+model ItineraryDay {
+  id               String  @id @default(cuid())
+  trekId           String
+  dayNumber        Int
+  title            String
+  description      String
+  elevation        String?
+  accommodation    String?
+  placeDescription String? // Brief note about the place, e.g. "Gateway to the Khumbu region"
+
+  // Legacy fields retained only to preserve data from the reverted 3D itinerary experiment.
+  accommodationLat Float?
+  accommodationLng Float?
+  travelModes      String?
+  travelPoints     String?
+  travelStartLabel String?
+  travelStartLat   Float?
+  travelStartLng   Float?
+  travelEndLabel   String?
+  travelEndLat     Float?
+  travelEndLng     Float?
+
+  trek Trek @relation(fields: [trekId], references: [id], onDelete: Cascade)
+
+  @@map("trek_itinerary")
+}
+
+model PricingTier {
+  id             String @id @default(cuid())
+  trekId         String
+  groupSize      String
+  pricePerPerson Float
+
+  trek Trek @relation(fields: [trekId], references: [id], onDelete: Cascade)
+
+  @@map("trek_pricing_tiers")
+}
+
+model AvailableDate {
+  id        String   @id @default(cuid())
+  trekId    String
+  startDate DateTime
+  seatsLeft Int      @default(12)
+
+  trek Trek @relation(fields: [trekId], references: [id], onDelete: Cascade)
+
+  @@map("trek_available_dates")
+}
+
+model TrekGalleryImage {
+  id      String  @id @default(cuid())
+  trekId  String
+  imageId String // Cloudinary public ID
+  alt     String?
+  caption String?
+
+  trek Trek @relation(fields: [trekId], references: [id], onDelete: Cascade)
+
+  @@map("trek_gallery")
+}
+
+model TrekFaq {
+  id       String @id @default(cuid())
+  trekId   String
+  question String
+  answer   String
+
+  trek Trek @relation(fields: [trekId], references: [id], onDelete: Cascade)
+
+  @@map("trek_faqs")
+}
+
+model TrekReview {
+  id        String   @id @default(cuid())
+  trekId    String
+  userId    String?
+  author    String
+  rating    Int
+  heading   String?
+  text      String
+  approved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  trek Trek  @relation(fields: [trekId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("trek_reviews")
+}
+
+// ==============================
+// CONTENT: BLOG
+// ==============================
+
+model Author {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  bio       String? // rich text HTML
+  avatar    String? // Cloudinary public ID
+  role      String? // e.g. "Senior Trek Guide"
+  socialLinks String? // JSON
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  blogPosts BlogPost[]
+
+  @@map("authors")
+}
+
+model BlogPost {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  author          String
+  authorSlug      String?  // links to Author.slug
+  publishedDate   DateTime // when it went live; for a scheduled post, when it will
+  heroImage       String? // Cloudinary public ID
+  excerpt         String
+  content         String // rich text HTML
+  tags            String // JSON array
+  metaTitle       String?
+  metaDescription String?
+  keywords        String?
+  ogImage         String?
+  faqs            String? // JSON array of { question, answer }
+  status          String   @default("draft") // draft | scheduled | published (lib/blog-schedule.ts)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  authorRef Author? @relation(fields: [authorSlug], references: [slug])
+
+  @@map("blog_posts")
+}
+
+// ==============================
+// CONTENT: PAGES
+// ==============================
+
+model Page {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  content         String // rich text HTML
+  heroImage       String? // Cloudinary public ID
+  heroDescription String?
+  metaTitle       String?
+  metaDescription String?
+  ogImage         String?
+  status          String   @default("draft") // draft | published
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("pages")
+}
+
+// ==============================
+// CONTENT: SITE SETTINGS
+// ==============================
+
+model SiteSetting {
+  id                     String   @id @default("site-settings")
+  siteName               String   @default("Green Compass Treks")
+  tagline                String?
+  logo                   String? // Cloudinary public ID
+  description            String?
+  email                  String?
+  phone                  String?
+  address                String?
+  authImage              String? // Cloudinary public ID or full URL — left-side photo on login/signup/change-password etc.
+  socialLinks            String? // JSON array
+  topBarContent          String? // Rich text HTML for header top bar
+  navigation             String? // JSON array
+  categoryDropdownTreks  String? // JSON object: { categorySlug: [trekId, ...] }
+  defaultMetaTitle       String?
+  defaultMetaDescription String?
+  defaultKeywords        String?
+  defaultOgImage         String?
+  // Dynamic page content (About, Contact, Blog, Footer)
+  pageContent            String? // JSON object with content for each page
+  updatedAt              DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
+// ==============================
+// HOME PAGE SETTINGS
+// ==============================
+
+model HomePageSettings {
+  id                     String  @id @default("home-settings")
+  featuredSectionTrekIds String? // JSON array of trek IDs — for featured section below hero
+
+  // Static company hero (GreenCompassHero — 3D globe + compass)
+  heroEnabled          Boolean @default(true)
+  heroTitle            String? // Main title text (before highlight)
+  heroTitleHighlight   String? // Highlighted portion of title (e.g. "Himalayas")
+  heroImage            String? // Cloudinary public ID for background
+  heroPrimaryCtaLabel   String? @default("Start exploring") // Primary CTA button text
+  heroPrimaryCtaHref    String? @default("/search") // Primary CTA button link
+  heroSecondaryCtaLabel String? @default("View field notes") // Secondary CTA button text
+  heroSecondaryCtaHref  String? @default("/blog") // Secondary CTA button link
+
+  // Section headings & descriptions
+  featuredTreksHeading        String? @default("Featured Treks")
+  featuredTreksDescription    String? @default("Handpicked adventures for every type of traveler")
+  bestSellingTreksHeading     String? @default("Best Selling Treks")
+  bestSellingTreksDescription String? @default("Most popular treks chosen by our adventurers")
+  topRatedTreksHeading        String? @default("Top Rated Treks")
+  topRatedTreksDescription    String? @default("Highest rated treks by our guests")
+  reviewsHeading              String? @default("What Our Trekkers Say")
+  reviewsDescription          String? @default("Real experiences shared by our happy trekkers.")
+  blogHeading                 String? @default("Latest from Our Blog")
+  blogDescription             String? @default("Trekking tips, destination guides, and stories from the Himalayas")
+
+  // Contact section
+  contactHeading     String? @default("Ready for Your Himalayan Adventure?")
+  contactDescription String? @default("Have a question about a trek, need help planning your itinerary, or ready to book? Send us a message and we'll get back to you within 24 hours.")
+  contactInfoCards   String? // JSON array of { title, description }
+
+  // Why Choose Us section
+  whyChooseUsEnabled  Boolean @default(true)
+  whyChooseUsSubtitle String? @default("Discover the Difference")
+  whyChooseUsHeading  String? @default("Why Trek With Us?")
+  whyChooseUsItems    String? // JSON array of { icon, title, description }
+  whyChooseUsBgImage  String? // Background image URL or Cloudinary public ID
+
+  // Who We Are / About Us section (new — "Nepal's Premier Trekking & Adventure Company")
+  homeAboutEnabled   Boolean @default(true)
+  homeAboutHeading   String? @default("Nepal's Premier Trekking & Adventure Company")
+  homeAboutSubheading String? @default("Who We Are")
+  homeAboutDescription String? @default("Experience the Himalayas with Mardi Treks — a locally owned and operated trekking company based in Pokhara, Nepal. With years of expertise, we've guided thousands of adventurers across Nepal's most iconic trails.")
+  homeAboutImage     String? // Cloudinary public ID
+  homeAboutContent   String? // JSON array of { title, description } — e.g. "Who We Are" and "What Makes Us Different" blocks
+
+  // FAQ section (new)
+  faqEnabled          Boolean @default(true)
+  faqHeading          String? @default("Frequently Asked Questions About Trekking in Nepal")
+  faqDescription      String? @default("Everything you need to know before your Himalayan adventure.")
+  faqItems            String? // JSON array of { question, answer }
+
+  updatedAt DateTime @updatedAt
+
+  @@map("home_page_settings")
+}
+
+// ==============================
+// MEDIA
+// ==============================
+
+model Media {
+  id                 String   @id @default(cuid())
+  filename           String
+  mimeType           String
+  filesize           Int?
+  width              Int?
+  height             Int?
+  alt                String?
+  caption            String?
+  cloudinaryPublicId String?
+  url                String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("media")
+}
+
+// ==============================
+// TEAM MEMBERS
+// ==============================
+
+model TeamMember {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  role        String
+  image       String? // Cloudinary public ID
+  bio         String // Rich text HTML — full biography for individual page
+  shortBio    String? // Short description for the about page card
+  email       String?
+  phone       String?
+  socialLinks String? // JSON array of { platform, url }
+  sort        Int      @default(0)
+  status      String   @default("published") // draft | published
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("team_members")
+}
+
+// ==============================
+// BOOKINGS & PAYMENTS
+// ==============================
+
+model Booking {
+  id              String           @id @default(cuid())
+  userId          String?
+  trekSlug        String
+  trekTitle       String
+  trekPrice       Float
+  trekDuration    Int
+  startDate       DateTime
+  groupSize       Int
+  totalPrice      Float
+  addons          String? // JSON array of { title, qty, pricePerUnit }
+  status          String           @default("PENDING_REVIEW")
+  paymentStatus   String           @default("PENDING") // PENDING | PARTIALLY_PAID | FULLY_PAID
+  travelerDetails TravelerDetail[]
+  specialRequests String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  payment Payment?
+
+  @@map("bookings")
+}
+
+model TravelerDetail {
+  id               String  @id @default(cuid())
+  bookingId        String
+  fullName         String
+  email            String
+  phone            String
+  nationality      String
+  passportNumber   String?
+  emergencyContact String?
+  age              Int?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("traveler_details")
+}
+
+model Payment {
+  id                    String   @id @default(cuid())
+  bookingId             String   @unique
+  amount                Float
+  currency              String   @default("USD")
+  method                String
+  status                String   @default("PENDING")
+  stripePaymentIntentId String?
+  khaltiTransactionId   String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@map("payments")
+}
+
+model TrekAvailability {
+  id          String   @id @default(cuid())
+  trekSlug    String
+  startDate   DateTime
+  seatsTotal  Int
+  seatsBooked Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([trekSlug, startDate])
+  @@map("trek_availability")
+}
+
+// ==============================
+// CRM - CONTACTS & TAGS
+// ==============================
+
+model CrmTag {
+  id        String          @id @default(cuid())
+  name      String          @unique
+  color     String?         @default("#6366f1") // hex color
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  contacts  CrmContactTag[]
+
+  @@map("crm_tags")
+}
+
+model CrmContact {
+  id               String    @id @default(cuid())
+  // Basic info
+  name             String
+  email            String?
+  phone            String?
+  company          String?
+  position         String?
+  // Source & type
+  source           String? // website, referral, social, booking, manual
+  type             String    @default("lead") // lead | customer | partner
+  // Address
+  address          String?
+  city             String?
+  country          String?
+  // Social
+  linkedInUrl      String?
+  website          String?
+  // CRM metadata
+  segment          String? // JSON array of custom segments
+  score            Int       @default(0) // Lead score
+  status           String    @default("active") // active | inactive | blocked
+  notes            String? // General notes about the contact
+  // Completed trek tracking (unified with Traveller concept)
+  completedTrekIds String? // JSON array of trek IDs/slugs
+  autoTracked      Boolean   @default(false) // Auto-tracked from completed bookings
+  // Relations
+  userId           String?   @unique // Link to existing User if registered
+  // Duplicate detection
+  duplicateGroup   String? // Group ID for grouped duplicates
+  // Metadata
+  lastContactedAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  tags       CrmContactTag[]
+  notesRel   CrmNote[]
+  emailLogs  CrmEmailLog[]
+  travellers Traveller[]
+
+  @@index([email])
+  @@index([name])
+  @@map("crm_contacts")
+}
+
+model CrmContactTag {
+  contactId String
+  tagId     String
+  createdAt DateTime @default(now())
+
+  contact CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tag     CrmTag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([contactId, tagId])
+  @@map("crm_contact_tags")
+}
+
+model CrmNote {
+  id        String   @id @default(cuid())
+  contactId String
+  content   String // Rich text
+  category  String? // general | call | meeting | deal | other
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contact CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@map("crm_notes")
+}
+
+// ==============================
+// CRM - COMMUNICATION LOGS
+// ==============================
+
+model CrmEmailLog {
+  id           String    @id @default(cuid())
+  contactId    String
+  direction    String // sent | received
+  subject      String
+  body         String? // HTML content
+  fromEmail    String
+  toEmail      String
+  cc           String? // JSON array
+  bcc          String? // JSON array
+  // Threading
+  messageId    String? // Message-ID header (for threading)
+  threadId     String? // Group related emails into a conversation thread
+  // Tracking
+  opens        Int       @default(0)
+  clicks       Int       @default(0)
+  lastOpenedAt DateTime?
+  // Template
+  templateId   String? // If sent from a template
+  // Status
+  status       String    @default("sent") // draft | sent | delivered | bounced | failed
+  // Metadata
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  contact CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([contactId])
+  @@index([threadId])
+  @@map("crm_email_logs")
+}
+
+// ==============================
+// CRM - TRAVELLER
+// ==============================
+
+model Traveller {
+  id               String   @id @default(cuid())
+  contactId        String?
+  name             String
+  email            String?
+  phone            String?
+  nationality      String?
+  passportNumber   String?
+  // Linked user if registered
+  userId           String?
+  // Completed treks (JSON array of trek IDs/slugs)
+  completedTrekIds String? // JSON array of trek IDs
+  // Auto-tracked: set to true when a booking for this user reaches COMPLETED
+  autoTracked      Boolean  @default(false)
+  // Notes
+  notes            String?
+  // Metadata
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  contact CrmContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  user    User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([email])
+  @@index([name])
+  @@map("travellers")
+}
+
+// ==============================
+// LEGACY REDIRECTS
+// ==============================
+
+model LegacyRedirect {
+  id        String   @id @default(cuid())
+  oldPath   String   @unique // Legacy URL path, e.g. "/abc"
+  newPath   String   // Destination path, e.g. "/treks/abc"
+  permanent Boolean  @default(true) // 308 permanent vs 307 temporary
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active])
+  @@map("legacy_redirects")
+}
